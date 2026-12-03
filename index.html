@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101812">
+  <title>Space Impact — Retro Arcade</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Space Impact home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>ORBIT<span class="brand-light">/</span>ARCADE</span>
+      </a>
+      <span class="top-note"><span class="status-dot"></span> AN INTERGALACTIC CLASSIC</span>
+      <span class="edition">EST. 2000 <span>✳</span> REIMAGINED</span>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="eyebrow"><span class="line"></span> INSERT COIN. SAVE THE GALAXY. <span class="line"></span></div>
+        <h1>SPACE <span>IMPACT</span></h1>
+        <p>A little nostalgia. A lot of aliens.</p>
+      </section>
+
+      <section class="arcade" aria-label="Space Impact game">
+        <div class="arcade-top">
+          <div class="arcade-label"><span class="tiny-star">✳</span> DEEP SPACE DEFENSE <span class="label-divider">/</span> <span id="mission-name">MISSION 01 · VERDANT FRONTIER</span></div>
+          <div class="arcade-actions">
+            <button id="sound-button" class="icon-button" type="button" aria-label="Turn sound and music on" title="Turn sound and music on">
+              <span aria-hidden="true">♪</span><span class="sound-slash"></span>
+            </button>
+            <button id="pause-button" class="icon-button pause-icon" type="button" aria-label="Pause game" title="Pause game" disabled><span aria-hidden="true">Ⅱ</span></button>
+          </div>
+        </div>
+
+        <div class="screen-frame">
+          <div class="screen">
+            <div class="screen-hud" aria-label="Game status">
+              <div><span class="hud-label">SCORE</span><strong id="score">000000</strong></div>
+              <div class="hud-center"><span class="hud-label">LEVEL</span><strong id="sector">01</strong><small id="mission-progress">0 / 8 HOSTILES</small></div>
+              <div class="hud-lives"><span class="hud-label">SHIELDS</span><strong id="lives" aria-label="3 shields">♥ ♥ ♥</strong></div>
+            </div>
+            <canvas id="game" width="960" height="480" aria-label="Space shooter game"></canvas>
+            <div class="screen-overlay" id="overlay">
+              <div class="overlay-content">
+                <div class="overlay-kicker" id="overlay-kicker">✦ &nbsp; INCOMING TRANSMISSION &nbsp; ✦</div>
+                <h2 id="overlay-title">READY, PILOT?</h2>
+                <p id="overlay-message">The galaxy isn't going to save itself.</p>
+                <button class="play-button" id="play-button" type="button"><span id="play-label">START GAME</span> <span aria-hidden="true">▶</span></button>
+                <div class="overlay-hint" id="overlay-hint">PRESS ENTER TO START</div>
+              </div>
+            </div>
+            <div class="screen-bottom"><span>◀ &nbsp; EARTH</span><span>DEEP SPACE &nbsp; ▶</span></div>
+          </div>
+        </div>
+
+        <div class="console-bottom">
+          <div class="console-id"><span class="console-symbol">✳</span><div><strong>SPACE IMPACT</strong><small>POCKET-SIZED ADVENTURE</small></div></div>
+          <div class="console-copy">THE UNIVERSE IS COUNTING ON YOU <span>↗</span></div>
+        </div>
+      </section>
+
+      <section class="touch-controls" aria-label="Touch controls">
+        <div class="touch-dpad">
+          <button type="button" data-key="ArrowUp" aria-label="Move up">▲</button>
+          <div><button type="button" data-key="ArrowLeft" aria-label="Move left">◀</button><button type="button" data-key="ArrowDown" aria-label="Move down">▼</button><button type="button" data-key="ArrowRight" aria-label="Move right">▶</button></div>
+        </div>
+        <button type="button" data-key="Space" class="touch-fire">FIRE <span>✦</span></button>
+      </section>
+
+      <section class="below-game">
+        <div class="controls-info">
+          <div class="section-number">01 <span>/</span> FLIGHT MANUAL</div>
+          <h3>HOW TO PLAY<span>.</span></h3>
+          <p>Old-school rules. New-school browser.<br>Move your ship, blast the bad guys, and survive.</p>
+          <div class="control-list">
+            <div class="control-item"><div class="key-group"><kbd>↑</kbd><div><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div></div><div><strong>MOVE</strong><small>Arrow keys or WASD</small></div></div>
+            <div class="control-item"><kbd class="space-key">SPACE</kbd><div><strong>FIRE</strong><small>Hold to shoot</small></div></div>
+            <div class="control-item"><kbd> P </kbd><div><strong>PAUSE</strong><small>Take a breather</small></div></div>
+          </div>
+        </div>
+        <div class="mission-card">
+          <div class="mission-head"><span id="mission-type">YOUR MISSION</span><span>✳</span></div>
+          <div class="mission-icon" aria-hidden="true">✦</div>
+          <h3 id="mission-title">VERDANT FRONTIER</h3>
+          <p id="mission-copy">Clear the patrol drones to open the route to the next world.</p>
+          <div class="mission-foot"><span id="mission-foot">DESTROY 8 HOSTILES</span><span>↗</span></div>
+        </div>
+      </section>
+
+    </main>
+    <footer><span>© ORBIT ARCADE &nbsp;·&nbsp; MADE FOR THE NOSTALGIC</span><span>END TRANSMISSION <span>✳</span></span></footer>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
