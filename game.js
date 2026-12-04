@@ -4,6 +4,7 @@
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
   const scoreElement = document.getElementById('score');
+  const highScoreElement = document.getElementById('high-score');
   const sectorElement = document.getElementById('sector');
   const livesElement = document.getElementById('lives');
   const missionNameElement = document.getElementById('mission-name');
@@ -53,6 +54,8 @@
   let bullets = [];
   let enemyBullets = [];
   let enemies = [];
+  let obstacles = [];
+  let pickups = [];
   let particles = [];
   let stars = [];
   let scenery = [];
@@ -60,12 +63,14 @@
   let levelKills = 0;
   let killTarget = 10;
   let spawnTimer = 0;
+  let obstacleTimer = 0;
   let fireTimer = 0;
   let levelBannerTimer = 0;
   let levelBannerTitle = '';
   let lastTime = 0;
   let soundEnabled = false;
   let audioContext;
+  let highScore = 0;
   let musicGain;
   let musicTimer = null;
   let musicStep = 0;
@@ -77,6 +82,12 @@
     [43, 50, 55, 59],
   ];
   const musicArpeggio = [0, 2, 1, 3, 2, 1, 2, 3];
+
+  try {
+    highScore = Number.parseInt(localStorage.getItem('spaceImpactHighScore') || '0', 10) || 0;
+  } catch (_) {
+    highScore = 0;
+  }
 
   function getAudioContext() {
     audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
@@ -161,13 +172,15 @@
     score = 0;
     lives = 3;
     spawnTimer = 0.6;
+    obstacleTimer = 2.2;
     fireTimer = 0;
     bullets = [];
     enemyBullets = [];
     enemies = [];
+    obstacles = [];
     particles = [];
     keys.clear();
-    player = { x: 110, y: height / 2, invulnerable: 0 };
+    player = { x: 110, y: height / 2, invulnerable: 0, gunLevel: 1, bodyScale: 1 };
     startLevel(1);
     updateHud();
   }
@@ -177,9 +190,12 @@
     levelKills = 0;
     killTarget = 8 + Math.floor((sector - 1) / 2);
     spawnTimer = 0.8;
+    obstacleTimer = 1.8;
     bullets = [];
     enemyBullets = [];
     enemies = [];
+    obstacles = [];
+    pickups = [];
     const theme = currentLevel();
     const isBossLevel = sector % 3 === 0;
     const bossHp = 7 + Math.floor(sector / 3);
@@ -218,6 +234,15 @@
 
   function updateHud() {
     scoreElement.textContent = String(score).padStart(6, '0');
+    if (score > highScore) {
+      highScore = score;
+      try {
+        localStorage.setItem('spaceImpactHighScore', String(highScore));
+      } catch (_) {
+        // The game still works when browser storage is unavailable.
+      }
+    }
+    highScoreElement.textContent = `HIGH ${String(highScore).padStart(6, '0')}`;
     sectorElement.textContent = String(sector).padStart(2, '0');
     livesElement.textContent = '♥ '.repeat(lives).trim() || '—';
     livesElement.setAttribute('aria-label', `${lives} ${lives === 1 ? 'shield' : 'shields'}`);
@@ -269,6 +294,7 @@
     stopMusic();
     keys.clear();
     pauseButton.disabled = true;
+    updateHud();
     showOverlay('✦  END OF TRANSMISSION  ✦', 'MISSION OVER', `You scored ${score} points. The galaxy thanks you.`, 'PLAY AGAIN', 'PRESS ENTER TO PLAY AGAIN');
     tone(120, 0.4, 'sawtooth');
   }
@@ -289,7 +315,24 @@
       speed: 90 + Math.random() * 65 + Math.min(sector * 8, 100),
       phase: Math.random() * Math.PI * 2,
       scout,
+      fireTimer: 1.2 + Math.random() * 2.2,
     });
+  }
+
+  function spawnObstacle() {
+    obstacles.push({
+      x: width + 45,
+      y: 50 + Math.random() * (height - 100),
+      size: 20 + Math.random() * 18,
+      speed: 75 + Math.random() * 55 + Math.min(sector * 5, 70),
+      phase: Math.random() * Math.PI * 2,
+      variant: Math.random(),
+    });
+  }
+
+  function spawnPickup(x, y) {
+    const type = Math.random() < 0.5 ? 'gun' : 'body';
+    pickups.push({ x, y, type, vy: -18 + Math.random() * 36, phase: Math.random() * Math.PI * 2 });
   }
 
   function advanceLevel() {
@@ -304,13 +347,19 @@
     const dx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
     const dy = (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0);
     const length = Math.hypot(dx, dy) || 1;
-    player.x = Math.max(25, Math.min(width - 25, player.x + dx / length * 260 * dt));
-    player.y = Math.max(20, Math.min(height - 20, player.y + dy / length * 260 * dt));
+    player.x = Math.max(25 * player.bodyScale, Math.min(width - 25 * player.bodyScale, player.x + dx / length * 260 * dt));
+    player.y = Math.max(20 * player.bodyScale, Math.min(height - 20 * player.bodyScale, player.y + dy / length * 260 * dt));
     player.invulnerable = Math.max(0, player.invulnerable - dt);
 
     fireTimer -= dt;
     if (keys.has('Space') && fireTimer <= 0) {
-      bullets.push({ x: player.x + 25, y: player.y });
+      const gunOffsets = player.gunLevel === 1 ? [0]
+        : player.gunLevel === 2 ? [-7, 7]
+        : player.gunLevel === 3 ? [0, -9, 9]
+        : [-12, -4, 4, 12];
+      for (const offset of gunOffsets) {
+        bullets.push({ x: player.x + 25 * player.bodyScale, y: player.y + offset });
+      }
       fireTimer = 0.19;
       tone(650, 0.045, 'square', 0.018);
     }
@@ -322,17 +371,35 @@
         spawnTimer = Math.max(0.38, 1.15 - sector * 0.035) * (0.75 + Math.random() * 0.5);
       }
     }
+    obstacleTimer -= dt;
+    if (obstacleTimer <= 0) {
+      spawnObstacle();
+      obstacleTimer = Math.max(2.0, 4.2 - sector * 0.12) * (0.75 + Math.random() * 0.55);
+    }
     for (const bullet of bullets) bullet.x += 560 * dt;
     for (const enemy of enemies) {
       enemy.x -= enemy.speed * dt;
       enemy.phase += dt * 3;
       enemy.y += Math.sin(enemy.phase) * 25 * dt;
+      enemy.fireTimer -= dt;
+      if (enemy.fireTimer <= 0 && enemy.x < width - 20 && enemy.x > 30) {
+        const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+        const shotSpeed = 150 + Math.min(sector * 5, 80);
+        enemyBullets.push({
+          x: enemy.x - (enemy.scout ? 18 : 24),
+          y: enemy.y,
+          vx: Math.cos(angle) * shotSpeed,
+          vy: Math.sin(angle) * shotSpeed,
+        });
+        enemy.fireTimer = Math.max(1.15, 2.8 - sector * 0.08) + Math.random() * 1.2;
+      }
       for (const bullet of bullets) {
         if (!bullet.hit && !enemy.hit && Math.abs(bullet.x - enemy.x) < 25 && Math.abs(bullet.y - enemy.y) < 20) {
           bullet.hit = enemy.hit = true;
           score += enemy.scout ? 150 : 100;
           levelKills++;
           burst(enemy.x, enemy.y, 8);
+          if (Math.random() < 0.14) spawnPickup(enemy.x, enemy.y);
           updateHud();
           tone(190, 0.1, 'square', 0.025);
           if (levelKills >= killTarget) {
@@ -341,7 +408,7 @@
           }
         }
       }
-      if (!enemy.hit && player.invulnerable <= 0 && Math.abs(player.x - enemy.x) < 30 && Math.abs(player.y - enemy.y) < 24) {
+      if (!enemy.hit && player.invulnerable <= 0 && Math.abs(player.x - enemy.x) < 30 * player.bodyScale && Math.abs(player.y - enemy.y) < 24 * player.bodyScale) {
         enemy.hit = true;
         lives--;
         player.invulnerable = 1.8;
@@ -352,6 +419,30 @@
           endGame();
           break;
         }
+      }
+    }
+
+    for (const obstacle of obstacles) {
+      obstacle.x -= obstacle.speed * dt;
+      obstacle.phase += dt * 1.8;
+      for (const bullet of bullets) {
+        if (!bullet.hit && !obstacle.hit &&
+            Math.abs(bullet.x - obstacle.x) < obstacle.size * 0.75 &&
+            Math.abs(bullet.y - obstacle.y) < obstacle.size * 0.75) {
+          bullet.hit = obstacle.hit = true;
+          score += 75;
+          burst(obstacle.x, obstacle.y, 10);
+          if (Math.random() < 0.08) spawnPickup(obstacle.x, obstacle.y);
+          updateHud();
+          tone(150, 0.09, 'square', 0.022);
+        }
+      }
+      if (!obstacle.hit && player.invulnerable <= 0 &&
+          Math.abs(player.x - obstacle.x) < obstacle.size * 0.7 + 18 * player.bodyScale &&
+          Math.abs(player.y - obstacle.y) < obstacle.size * 0.7 + 18 * player.bodyScale) {
+        obstacle.hit = true;
+        damagePlayer();
+        if (state === 'gameover') break;
       }
     }
 
@@ -372,20 +463,53 @@
           burst(bullet.x, bullet.y, 3);
           updateHud();
           if (boss.hp <= 0) {
+            spawnPickup(boss.x - 20, boss.y);
+            pickups[pickups.length - 1].type = 'gun';
+            spawnPickup(boss.x + 20, boss.y);
+            pickups[pickups.length - 1].type = 'body';
             advanceLevel();
             return;
           }
         }
       }
-      if (player.invulnerable <= 0 && Math.abs(player.x - boss.x) < 55 && Math.abs(player.y - boss.y) < 45) {
+      if (player.invulnerable <= 0 && Math.abs(player.x - boss.x) < 55 * player.bodyScale && Math.abs(player.y - boss.y) < 45 * player.bodyScale) {
         damagePlayer();
+      }
+    }
+
+    for (const pickup of pickups) {
+      pickup.x -= 80 * dt;
+      pickup.phase += dt * 4;
+      pickup.y += (pickup.vy + Math.sin(pickup.phase) * 28) * dt;
+      pickup.y = Math.max(24, Math.min(height - 24, pickup.y));
+      if (Math.abs(pickup.x - player.x) < 22 * player.bodyScale + 12 &&
+          Math.abs(pickup.y - player.y) < 18 * player.bodyScale + 12) {
+        pickup.hit = true;
+        if (pickup.type === 'gun') {
+          if (player.gunLevel < 4) {
+            player.gunLevel++;
+            tone(820, 0.12, 'square', 0.035);
+          } else {
+            score += 500;
+            updateHud();
+          }
+        } else {
+          if (player.bodyScale < 1.6) {
+            player.bodyScale = Math.min(1.6, player.bodyScale + 0.15);
+            tone(720, 0.12, 'triangle', 0.035);
+          } else {
+            score += 500;
+            updateHud();
+          }
+        }
+        burst(pickup.x, pickup.y, 12);
       }
     }
 
     for (const bullet of enemyBullets) {
       bullet.x += bullet.vx * dt;
       bullet.y += bullet.vy * dt;
-      if (player.invulnerable <= 0 && Math.abs(bullet.x - player.x) < 16 && Math.abs(bullet.y - player.y) < 15) {
+      if (player.invulnerable <= 0 && Math.abs(bullet.x - player.x) < 16 * player.bodyScale && Math.abs(bullet.y - player.y) < 15 * player.bodyScale) {
         bullet.hit = true;
         damagePlayer();
         if (state === 'gameover') break;
@@ -394,6 +518,8 @@
     bullets = bullets.filter(bullet => !bullet.hit && bullet.x < width + 20);
     enemyBullets = enemyBullets.filter(bullet => !bullet.hit && bullet.x > -20 && bullet.x < width + 20 && bullet.y > -20 && bullet.y < height + 20);
     enemies = enemies.filter(enemy => !enemy.hit && enemy.x > -50);
+    obstacles = obstacles.filter(obstacle => !obstacle.hit && obstacle.x > -70);
+    pickups = pickups.filter(pickup => !pickup.hit && pickup.x > -40);
     for (const particle of particles) {
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
@@ -432,6 +558,27 @@
         if (row[col] === '1') ctx.fillRect(Math.round(x - spriteWidth / 2 + col * scale), Math.round(y - spriteHeight / 2 + rowIndex * scale), scale, scale);
       }
     });
+  }
+
+  function drawObstacle(obstacle, theme) {
+    ctx.save();
+    ctx.translate(Math.round(obstacle.x), Math.round(obstacle.y));
+    ctx.rotate(obstacle.phase * 0.35);
+    ctx.fillStyle = theme.accent;
+    ctx.beginPath();
+    const size = obstacle.size;
+    ctx.moveTo(-size * 0.55, -size * 0.22);
+    ctx.lineTo(-size * 0.28, -size * 0.68);
+    ctx.lineTo(size * 0.28, -size * (0.55 + obstacle.variant * 0.12));
+    ctx.lineTo(size * 0.68, -size * 0.12);
+    ctx.lineTo(size * 0.48, size * 0.58);
+    ctx.lineTo(-size * 0.12, size * 0.72);
+    ctx.lineTo(-size * 0.62, size * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#334e30';
+    ctx.fillRect(-size * 0.18, -size * 0.18, size * 0.18, size * 0.18);
+    ctx.restore();
   }
 
   function drawSceneryObject(object, theme) {
@@ -496,7 +643,6 @@
 
   function draw() {
     const theme = currentLevel();
-    ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = theme.sky;
     ctx.fillRect(0, 0, width, height);
     for (const object of scenery) drawSceneryObject(object, theme);
@@ -510,14 +656,32 @@
     }
     ctx.fillStyle = '#334e30';
     if (player && (player.invulnerable <= 0 || Math.floor(player.invulnerable * 10) % 2 === 0)) {
-      drawSprite(sprites.ship, player.x, player.y, 5);
+      drawSprite(sprites.ship, player.x, player.y, 5 * player.bodyScale);
       if (state === 'playing') {
         ctx.fillStyle = '#647e51';
-        ctx.fillRect(player.x - 35 - Math.random() * 8, player.y - 3, 10, 6);
+        const flameLength = 7 + (Math.floor(performance.now() / 80) % 4);
+        ctx.fillRect(player.x - 25 * player.bodyScale - flameLength, player.y - 3 * player.bodyScale, 10, 6 * player.bodyScale);
       }
+    }
+    for (const pickup of pickups) {
+      ctx.save();
+      ctx.translate(Math.round(pickup.x), Math.round(pickup.y));
+      ctx.fillStyle = pickup.type === 'gun' ? '#d8f56a' : '#d66c45';
+      ctx.fillRect(-16, -9, 32, 18);
+      ctx.fillStyle = '#334e30';
+      ctx.fillRect(-13, -6, 26, 12);
+      ctx.fillStyle = pickup.type === 'gun' ? '#d8f56a' : '#d66c45';
+      ctx.fillRect(-9, -4, 18, 8);
+      ctx.fillStyle = '#334e30';
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pickup.type === 'gun' ? 'GUN' : 'BODY', 0, 1);
+      ctx.restore();
     }
     ctx.fillStyle = '#334e30';
     for (const enemy of enemies) drawSprite(enemy.scout ? sprites.scout : sprites.enemy, enemy.x, enemy.y, 4);
+    for (const obstacle of obstacles) drawObstacle(obstacle, theme);
     if (boss) {
       ctx.fillStyle = boss.color;
       drawSprite(boss.sprite, boss.x, boss.y, 8);
